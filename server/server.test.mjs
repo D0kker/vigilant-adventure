@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { createRequestHandler, detectCloudTarget, detectDataCenter, loadDiscoveryHistory, loadSites, mergeDiscoveryHistory, normalizeSite, probeDataCenter, resolveDnsRoute, resolveDnsRoutes, saveSites, SiteValidationError, updateDiscoveryHistory, validateSites } from './server.mjs';
+import { createRequestHandler, detectCloudTarget, detectDataCenter, loadDiscoveryHistory, loadSites, mergeDiscoveryHistory, monitorStatusFor, normalizeSite, probeDataCenter, resolveDnsRoute, resolveDnsRoutes, saveSites, SiteValidationError, updateDiscoveryHistory, validateSites } from './server.mjs';
 import { awsRegions } from './cloud-regions.mjs';
 
 async function requestHandler(handler, { method = 'GET', url = '/', body } = {}) {
@@ -153,6 +153,16 @@ describe('site configuration', () => {
     expect(result.dataCenters.map(({ nodeId }) => nodeId)).toEqual(['BGDCBELAPP01', 'BGDCBELAPP02']);
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);
     expect(JSON.stringify(result)).not.toContain('opaque');
+  });
+
+  it('treats 401 and 403 as reachable only for data center monitors', () => {
+    for (const status of [401, 403]) {
+      const response = { ok: false, status };
+      expect(monitorStatusFor('datacenter', response, 200)).toBe('healthy');
+      expect(monitorStatusFor('datacenter', response, 1200)).toBe('degraded');
+      expect(monitorStatusFor('dns', response, 200)).toBe('down');
+    }
+    expect(monitorStatusFor('datacenter', { ok: false, status: 500 }, 200)).toBe('down');
   });
 
   it.each([

@@ -149,6 +149,12 @@ export async function probeDataCenter(url, attempts = dnsRecheckAttempts, fetchI
   return { response: probes[0].response, dataCenters, latencyMs: Math.round(probes.reduce((sum, probe) => sum + probe.latencyMs, 0) / probes.length) };
 }
 
+export function monitorStatusFor(monitorType, response, latencyMs) {
+  const reachable = response.ok || (monitorType === 'datacenter' && [401, 403].includes(response.status));
+  if (!reachable) return 'down';
+  return latencyMs > degradedAfterMs ? 'degraded' : 'healthy';
+}
+
 export function validateSites(parsed) {
   if (!Array.isArray(parsed)) throw new SiteValidationError('sites must be a JSON array');
   if (parsed.length > 500) throw new SiteValidationError('sites cannot contain more than 500 entries');
@@ -450,7 +456,7 @@ async function checkSite(site, options = {}) {
         : dns.observedTargets.map((target) => ({ target, source: 'observed', cloud: detectCloudTarget(target) }));
     return {
       ...site,
-      status: !response.ok ? 'down' : latencyMs > degradedAfterMs ? 'degraded' : 'healthy',
+      status: monitorStatusFor(site.monitorType, response, latencyMs),
       statusCode: response.status,
       latencyMs,
       checkedAt: new Date().toISOString(),

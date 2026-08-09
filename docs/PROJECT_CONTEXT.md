@@ -34,7 +34,7 @@ Vigilant Adventure es un dashboard de observabilidad para consultar endpoints HT
 - `https://apiconnect-lb.bgeneral.cloud`
 - `https://zonasegurac.bgeneral.com/` (infraestructura física por cookie)
 
-Durante la validación del 2026-08-08 ambos DNS resolvieron, pero la raíz HTTP respondió `403`. El monitor considera respuestas HTTP no exitosas como `down`. Está pendiente confirmar si existen rutas de health específicas o si ciertos códigos deben aceptarse como señal de disponibilidad.
+Durante la validación del 2026-08-08 varios endpoints DNS resolvieron, pero la raíz HTTP respondió `403`; para monitores DNS/cloud ese código continúa siendo `down`. Únicamente los monitores `datacenter` consideran `401` y `403` como evidencia de que el servidor está alcanzable y calculan `healthy`/`degraded` según su latencia.
 
 ## Comandos principales
 
