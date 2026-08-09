@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { shouldUseDemoMode } from './lib/api';
 import { CountryFlag } from './components/CountryFlag';
+import { Topology } from './components/Topology';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -27,6 +28,22 @@ describe('App', () => {
     expect(screen.getByText('Topología de servicios')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Pruebas/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByText('BA Alpha API').length).toBeGreaterThan(0);
+  });
+
+  it('renders every detected data center node in its own box using the complete name', () => {
+    const dataCenter = { code: 'BGDC' as const, location: 'Clayton' as const, countryCode: 'PA' as const, countryName: 'Panamá' as const };
+    render(<Topology snapshot={{
+      sourceId: 'test', domainName: 'bgeneral.com', recordsCount: 1, checkedAt: '2026-08-09T12:00:00.000Z',
+      sites: [{
+        id: 'zona-segura', name: 'Zona Segura', url: 'https://zonasegurac.bgeneral.com/', environment: 'production', monitorType: 'datacenter', status: 'healthy',
+        dataCenterNodes: ['01', '02'].map((nodeNumber) => ({
+          target: `BGDCBELLAPP${nodeNumber}`, active: true, firstSeen: '2026-08-09T12:00:00.000Z', lastSeen: '2026-08-09T12:00:00.000Z',
+          dataCenter: { ...dataCenter, nodeId: `BGDCBELLAPP${nodeNumber}`, nodeNumber },
+        })),
+      }],
+    }} />);
+    expect(screen.getByText('bgdcbellapp01')).toBeInTheDocument();
+    expect(screen.getByText('bgdcbellapp02')).toBeInTheDocument();
   });
 
   it('edits the DNS registry and persists it', async () => {

@@ -78,8 +78,9 @@ export function Topology({ snapshot }: { snapshot: TopologySnapshot }) {
           nodes.push({
             id, type: 'topology', position: { x: 1050, y: cursorY + index * 92 },
             data: {
-              kind: 'cloud', label: site.monitorType === 'datacenter' ? 'Data center físico' : cloud?.service ?? 'DNS destination', subtitle: '',
-              region: dataCenter ? `${dataCenter.location} · nodo ${dataCenter.nodeNumber}` : cloud?.region ?? destination.recordType ?? 'DNS', location: cloud?.location ?? destination.target,
+              kind: 'cloud', label: site.monitorType === 'datacenter' ? destination.target.toLowerCase() : cloud?.service ?? 'DNS destination', subtitle: '',
+              region: dataCenter ? `Nodo ${dataCenter.nodeNumber}` : cloud?.region ?? destination.recordType ?? 'DNS',
+              location: dataCenter ? `Data center físico · ${dataCenter.location}` : cloud?.location ?? destination.target,
               countryCode: dataCenter?.countryCode ?? cloud?.countryCode, countryName: dataCenter?.countryName ?? cloud?.countryName,
               historical, status: historical ? 'unknown' : site.status,
             },
