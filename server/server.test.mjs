@@ -382,7 +382,20 @@ describe('DNS discovery history', () => {
         },
       })),
     });
-    const first = mergeDiscoveryHistory({ version: 1, sites: {} }, [dataCenterSite('2026-08-08T12:00:00.000Z', ['01', '02'])]);
+    const legacyHistory = {
+      version: 1,
+      sites: {
+        api: {
+          hostname: 'api.example.com',
+          targets: [{
+            target: 'tfzonasegura.bgeneral.com', firstSeen: '2026-08-07T12:00:00.000Z',
+            lastSeen: '2026-08-07T12:00:00.000Z', active: true, recordType: 'CNAME',
+          }],
+        },
+      },
+    };
+    const first = mergeDiscoveryHistory(legacyHistory, [dataCenterSite('2026-08-08T12:00:00.000Z', ['01', '02'])]);
+    expect(first.sites.api.targets.some(({ target }) => target.startsWith('tf'))).toBe(false);
     const second = mergeDiscoveryHistory(first, [dataCenterSite('2026-08-09T12:00:00.000Z', ['02', '03'])]);
     expect(second.sites.api.targets.map(({ target, active }) => ({ target, active }))).toEqual([
       { target: 'BGDCBELAPP01', active: false },

@@ -252,7 +252,13 @@ export function mergeDiscoveryHistory(history, checkedSites) {
     const hostname = new URL(site.url).hostname.toLowerCase();
     const priorEntry = history.sites[site.id];
     // Un ID reutilizado para otro DNS representa un registro nuevo.
-    const priorTargets = priorEntry?.hostname?.toLowerCase() === hostname ? priorEntry.targets : [];
+    const matchingPriorTargets = priorEntry?.hostname?.toLowerCase() === hostname ? priorEntry.targets : [];
+    // Versiones anteriores guardaban el CNAME tf*.bgeneral.com como si fuera
+    // un nodo físico. En monitores de data center solo conservamos entradas
+    // que provienen de un identificador de nodo detectado en la cookie.
+    const priorTargets = site.monitorType === 'datacenter'
+      ? matchingPriorTargets.filter((target) => target.dataCenter)
+      : matchingPriorTargets;
     const observations = site.detectedDnsTargets;
     // Si DNS falló por completo no convertimos destinos sanos en inactivos.
     const targets = priorTargets.map((target) => ({ ...target, ...(observations?.length || site.deactivateMissingTargets ? { active: false } : {}) }));
