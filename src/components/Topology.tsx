@@ -39,9 +39,12 @@ function FitViewOnResize({ containerRef }: { containerRef: RefObject<HTMLDivElem
 }
 
 function targetsFor(site: SiteMonitor): Array<DiscoveredDnsTarget | DiscoveredDataCenterNode> {
-  if (site.monitorType === 'datacenter') return site.dataCenterNodes?.length
-    ? [...site.dataCenterNodes].sort((a, b) => Number(b.active) - Number(a.active))
-    : [{ target: 'No identificado', active: true, firstSeen: site.checkedAt ?? '', lastSeen: site.checkedAt ?? '', recordType: 'DATA CENTER' }];
+  if (site.monitorType === 'datacenter') {
+    const nodes = site.dataCenterNodes?.filter((node) => node.dataCenter);
+    return nodes?.length
+      ? [...nodes].sort((a, b) => Number(b.active) - Number(a.active))
+      : [{ target: 'No identificado', active: true, firstSeen: site.checkedAt ?? '', lastSeen: site.checkedAt ?? '', recordType: 'DATA CENTER' }];
+  }
   if (site.dnsTargets?.length) return [...site.dnsTargets].sort((a, b) => Number(b.active) - Number(a.active));
   if (!site.dnsTarget) return [];
   return [{ target: site.dnsTarget, active: true, firstSeen: site.checkedAt ?? '', lastSeen: site.checkedAt ?? '', source: site.dnsTargetSource, recordType: site.recordType, cloud: site.cloud }];

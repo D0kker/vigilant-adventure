@@ -36,14 +36,18 @@ describe('App', () => {
       sourceId: 'test', domainName: 'bgeneral.com', recordsCount: 1, checkedAt: '2026-08-09T12:00:00.000Z',
       sites: [{
         id: 'zona-segura', name: 'Zona Segura', url: 'https://zonasegurac.bgeneral.com/', environment: 'production', monitorType: 'datacenter', status: 'healthy',
-        dataCenterNodes: ['01', '02'].map((nodeNumber) => ({
-          target: `BGDCBELLAPP${nodeNumber}`, active: true, firstSeen: '2026-08-09T12:00:00.000Z', lastSeen: '2026-08-09T12:00:00.000Z',
-          dataCenter: { ...dataCenter, nodeId: `BGDCBELLAPP${nodeNumber}`, nodeNumber },
-        })),
+        dataCenterNodes: [
+          { target: 'legacy-dns.example.com', active: false, firstSeen: '2026-08-08T12:00:00.000Z', lastSeen: '2026-08-08T12:00:00.000Z' },
+          ...['01', '02'].map((nodeNumber) => ({
+            target: `BGDCBELLAPP${nodeNumber}`, active: true, firstSeen: '2026-08-09T12:00:00.000Z', lastSeen: '2026-08-09T12:00:00.000Z',
+            dataCenter: { ...dataCenter, nodeId: `BGDCBELLAPP${nodeNumber}`, nodeNumber },
+          })),
+        ],
       }],
     }} />);
     expect(screen.getByText('bgdcbellapp01')).toBeInTheDocument();
     expect(screen.getByText('bgdcbellapp02')).toBeInTheDocument();
+    expect(screen.queryByText('legacy-dns.example.com')).not.toBeInTheDocument();
   });
 
   it('edits the DNS registry and persists it', async () => {
