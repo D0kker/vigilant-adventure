@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "sites": {
+    "ba-alpha-api": {
+      "hostname": "ba-alpha-api.bgx-digital.com",
+      "targets": [
+        {
+          "target": "d-994eslc409.execute-api.us-east-2.amazonaws.com",
+          "firstSeen": "2026-08-08T23:08:23.759Z",
+          "lastSeen": "2026-08-09T01:26:55.636Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "us-east-2",
+            "location": "Ohio",
+            "countryCode": "US",
+            "countryName": "Estados Unidos",
+            "target": "d-994eslc409.execute-api.us-east-2.amazonaws.com"
+          }
+        }
+      ]
+    },
+    "bel-stage-api": {
+      "hostname": "bel-stage-api.bgx-digital.com",
+      "targets": [
+        {
+          "target": "d-ywhwm88p19.execute-api.us-east-1.amazonaws.com",
+          "firstSeen": "2026-08-08T23:08:23.748Z",
+          "lastSeen": "2026-08-09T01:26:55.624Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "us-east-1",
+            "location": "Virginia del Norte",
+            "countryCode": "US",
+            "countryName": "Estados Unidos",
+            "target": "d-ywhwm88p19.execute-api.us-east-1.amazonaws.com"
+          }
+        }
+      ]
+    },
+    "autenticacionbg": {
+      "hostname": "autenticacionbg.bgx-digital.com",
+      "targets": [
+        {
+          "target": "d-bsfj96yudf.execute-api.us-east-1.amazonaws.com",
+          "firstSeen": "2026-08-08T23:08:23.755Z",
+          "lastSeen": "2026-08-09T01:26:55.612Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "us-east-1",
+            "location": "Virginia del Norte",
+            "countryCode": "US",
+            "countryName": "Estados Unidos",
+            "target": "d-bsfj96yudf.execute-api.us-east-1.amazonaws.com"
+          }
+        }
+      ]
+    },
+    "ba-alpha-nlb": {
+      "hostname": "ba-alpha-nlb.bgx-digital.com",
+      "targets": [
+        {
+          "target": "bg-digital-alpha-ba-nlb-06c24a80de8094cf.elb.us-east-2.amazonaws.com",
+          "firstSeen": "2026-08-08T23:08:31.450Z",
+          "lastSeen": "2026-08-09T01:27:03.370Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "Elastic Load Balancing",
+            "region": "us-east-2",
+            "location": "Ohio",
+            "countryCode": "US",
+            "countryName": "Estados Unidos",
+            "target": "bg-digital-alpha-ba-nlb-06c24a80de8094cf.elb.us-east-2.amazonaws.com"
+          }
+        }
+      ]
+    },
+    "dns-1786218869938": {
+      "hostname": "bmcom-uat-api.bgx-digital.com",
+      "targets": [
+        {
+          "target": "d-d69axidnr9.execute-api.ca-central-1.amazonaws.com",
+          "firstSeen": "2026-08-08T23:08:23.764Z",
+          "lastSeen": "2026-08-09T01:26:55.666Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "ca-central-1",
+            "location": "Montreal",
+            "countryCode": "CA",
+            "countryName": "Canadá",
+            "target": "d-d69axidnr9.execute-api.ca-central-1.amazonaws.com"
+          }
+        }
+      ]
+    },
+    "dns-1786219621329": {
+      "hostname": "apibgsa.bgeneral.cloud",
+      "targets": [
+        {
+          "target": "d-jln1ilawua.execute-api.sa-east-1.amazonaws.com",
+          "firstSeen": "2026-08-08T23:08:24.019Z",
+          "lastSeen": "2026-08-09T01:26:55.840Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "sa-east-1",
+            "location": "São Paulo",
+            "countryCode": "BR",
+            "countryName": "Brasil",
+            "target": "d-jln1ilawua.execute-api.sa-east-1.amazonaws.com"
+          }
+        }
+      ]
+    },
+    "dns-1786220178193": {
+      "hostname": "apiconnect-lb.bgeneral.cloud",
+      "targets": [
+        {
+          "target": "a6d990b284d5c44b5a055c23dc80be0a-aae1b5fa0339fb04.elb.eu-central-1.amazonaws.com",
+          "firstSeen": "2026-08-08T23:08:23.837Z",
+          "lastSeen": "2026-08-09T01:26:55.711Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "Elastic Load Balancing",
+            "region": "eu-central-1",
+            "location": "Frankfurt",
+            "countryCode": "DE",
+            "countryName": "Alemania",
+            "target": "a6d990b284d5c44b5a055c23dc80be0a-aae1b5fa0339fb04.elb.eu-central-1.amazonaws.com"
+          }
+        }
+      ]
+    },
+    "dns-1786230712410": {
+      "hostname": "mobilebeta.bgeneral.cloud",
+      "targets": [
+        {
+          "target": "d-zblt2x1lfg.execute-api.ca-central-1.amazonaws.com",
+          "firstSeen": "2026-08-08T23:13:01.823Z",
+          "lastSeen": "2026-08-09T01:26:56.506Z",
+          "active": true,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "ca-central-1",
+            "location": "Montreal",
+            "countryCode": "CA",
+            "countryName": "Canadá",
+            "target": "d-zblt2x1lfg.execute-api.ca-central-1.amazonaws.com"
+          }
+        },
+        {
+          "target": "d-fcndc8u5k2.execute-api.us-east-1.amazonaws.com",
+          "firstSeen": "2026-08-08T23:14:33.475Z",
+          "lastSeen": "2026-08-09T00:55:03.365Z",
+          "active": false,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "us-east-1",
+            "location": "Virginia del Norte",
+            "countryCode": "US",
+            "countryName": "Estados Unidos",
+            "target": "d-fcndc8u5k2.execute-api.us-east-1.amazonaws.com"
+          }
+        },
+        {
+          "target": "d-vgroul0it1.execute-api.sa-east-1.amazonaws.com",
+          "firstSeen": "2026-08-09T00:02:31.038Z",
+          "lastSeen": "2026-08-09T00:54:33.348Z",
+          "active": false,
+          "source": "observed",
+          "recordType": "CNAME",
+          "cloud": {
+            "provider": "AWS",
+            "service": "API Gateway",
+            "region": "sa-east-1",
+            "location": "São Paulo",
+            "countryCode": "BR",
+            "countryName": "Brasil",
+            "target": "d-vgroul0it1.execute-api.sa-east-1.amazonaws.com"
+          }
+        }
+      ]
+    }
+  }
+}
