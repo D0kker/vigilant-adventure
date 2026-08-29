@@ -1,5 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, Bell, Building2, CloudCog, FlaskConical, RefreshCw, ShieldCheck, Waves } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Alert, AppBar, Avatar, Box, Button, Chip, CircularProgress, Container, IconButton,
+  Paper, Skeleton, Stack, Tab, Tabs, Toolbar, Tooltip, Typography,
+} from '@mui/material';
+import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import CloudQueueOutlined from '@mui/icons-material/CloudQueueOutlined';
+import DnsOutlined from '@mui/icons-material/DnsOutlined';
+import NotificationsOutlined from '@mui/icons-material/NotificationsOutlined';
+import RefreshOutlined from '@mui/icons-material/RefreshOutlined';
+import ScienceOutlined from '@mui/icons-material/ScienceOutlined';
+import SecurityOutlined from '@mui/icons-material/SecurityOutlined';
+import SpeedOutlined from '@mui/icons-material/SpeedOutlined';
+import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import { isDemoMode, streamSnapshot } from './lib/api';
 import { demoSnapshot } from './lib/demo-data';
 import { SiteTable } from './components/SiteTable';
@@ -11,12 +23,33 @@ const POLL_MS = Number(import.meta.env.VITE_POLL_INTERVAL_MS) || 30_000;
 
 function DashboardSkeleton() {
   return (
-    <div className="dashboard-skeleton" aria-busy="true" aria-label="Cargando dashboard">
-      <div className="skeleton-title"><i /><i /></div>
-      <div className="skeleton-stats">{[0, 1, 2].map((item) => <i key={item} />)}</div>
-      <div className="skeleton-panel"><i className="skeleton-heading" /><i className="skeleton-map" /></div>
-      <div className="skeleton-panel skeleton-table">{[0, 1, 2, 3].map((item) => <i key={item} />)}</div>
-    </div>
+    <Stack spacing={2} aria-busy="true" aria-label="Cargando dashboard">
+      <Box><Skeleton width={170} /><Skeleton width="42%" height={58} /></Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 2 }}>
+        {[0, 1, 2].map((item) => <Skeleton key={item} variant="rounded" height={112} />)}
+      </Box>
+      <Skeleton variant="rounded" height={568} />
+      <Skeleton variant="rounded" height={320} />
+    </Stack>
+  );
+}
+
+function StatCard({ icon, label, value, detail, tone = 'primary' }: {
+  icon: ReactNode;
+  label: string;
+  value: string | number;
+  detail: string;
+  tone?: 'primary' | 'secondary' | 'warning';
+}) {
+  return (
+    <Paper variant="outlined" sx={{ p: 2.25, display: 'flex', alignItems: 'center', gap: 2, minHeight: 112 }}>
+      <Avatar variant="rounded" sx={{ width: 48, height: 48, bgcolor: `${tone}.main`, color: `${tone}.contrastText` }}>{icon}</Avatar>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.1 }}>{label}</Typography>
+        <Typography variant="h5" sx={{ mt: .5 }}>{value}</Typography>
+      </Box>
+      <Chip label={detail} color={tone} size="small" variant="outlined" sx={{ ml: 'auto' }} />
+    </Paper>
   );
 }
 
@@ -45,9 +78,13 @@ export default function App() {
       }, signal);
       setSnapshot(complete);
       setError(undefined);
+    } catch (cause) {
+      if ((cause as Error).name !== 'AbortError') setError((cause as Error).message);
+    } finally {
+      setLoading(false);
+      hasLoadedRef.current = true;
+      setHasLoaded(true);
     }
-    catch (cause) { if ((cause as Error).name !== 'AbortError') setError((cause as Error).message); }
-    finally { setLoading(false); hasLoadedRef.current = true; setHasLoaded(true); }
   }, []);
 
   useEffect(() => {
@@ -61,47 +98,82 @@ export default function App() {
   const visibleSnapshot = { ...snapshot, recordsCount: visibleSites.length, sites: visibleSites };
   const healthy = visibleSites.filter((site) => site.status === 'healthy').length;
   const avgLatency = Math.round(visibleSites.reduce((sum, site) => sum + (site.latencyMs ?? 0), 0) / Math.max(visibleSites.length, 1));
+  const testingCount = snapshot.sites.filter((site) => site.environment === 'testing').length;
+  const productionCount = snapshot.sites.filter((site) => site.environment === 'production').length;
 
   return (
-    <div className="app-shell">
-      <header>
-        <div className="brand"><span className="brand-mark"><Waves size={22} /></span><div><strong>VIGILANT</strong><small>NETWORK OBSERVABILITY</small></div></div>
-        <nav role="tablist" aria-label="Secciones"><button role="tab" aria-selected={activeTab === 'overview'} className={activeTab === 'overview' ? 'nav-active' : ''} onClick={() => setActiveTab('overview')}>Dashboard</button><button role="tab" aria-selected={activeTab === 'registry'} className={activeTab === 'registry' ? 'nav-active' : ''} onClick={() => setActiveTab('registry')}>DNS registrados</button></nav>
-        <div className="header-actions"><span className={`environment environment-${environment}`}><i />{environment === 'testing' ? 'pruebas' : 'producción'}</span><button className="icon-button" aria-label="Notificaciones"><Bell size={17} /></button><span className="avatar">VA</span></div>
-      </header>
+    <Box sx={{ minHeight: '100vh' }}>
+      <AppBar position="sticky" elevation={0}>
+        <Toolbar sx={{ minHeight: { xs: 64, md: 72 }, gap: 2 }}>
+          <Avatar variant="rounded" sx={{ bgcolor: 'primary.main', color: 'primary.contrastText' }}><AccountTreeOutlined /></Avatar>
+          <Box sx={{ mr: { xs: 0, md: 3 }, display: { xs: 'none', sm: 'block' } }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 750, lineHeight: 1 }}>Vigilant</Typography>
+            <Typography variant="caption" color="text.secondary">Network observability</Typography>
+          </Box>
+          <Tabs value={activeTab} onChange={(_, value) => setActiveTab(value)} aria-label="Secciones" sx={{ alignSelf: 'stretch', '& .MuiTab-root': { minHeight: '100%' } }}>
+            <Tab value="overview" label="Dashboard" />
+            <Tab value="registry" label="DNS registrados" />
+          </Tabs>
+          <Box sx={{ flexGrow: 1 }} />
+          <Chip size="small" color={environment === 'testing' ? 'warning' : 'success'} variant="outlined" label={environment === 'testing' ? 'Pruebas' : 'Producción'} />
+          <Tooltip title="Notificaciones"><IconButton aria-label="Notificaciones"><NotificationsOutlined /></IconButton></Tooltip>
+          <Avatar sx={{ width: 34, height: 34, fontSize: 13 }}>VA</Avatar>
+        </Toolbar>
+      </AppBar>
 
-      <main>
-        {activeTab === 'registry' ? <div role="tabpanel"><DnsRegistry onSaved={async () => { await refresh(); setActiveTab('overview'); }} /></div> : !hasLoaded ? <DashboardSkeleton /> : <div role="tabpanel">
-        <section className="title-row">
-          <div><span className="eyebrow">OBSERVABILIDAD / INFRAESTRUCTURA</span><h1>Topología de servicios</h1><p>Salud, rutas DNS y data centers detectados en tiempo real.</p></div>
-          <div className="title-actions">{isDemoMode && <span className="demo-pill">DEMO DATA</span>}<button className="refresh-button" onClick={() => void refresh()} disabled={loading}><RefreshCw className={loading ? 'spin' : ''} size={16} />Refresh</button></div>
-        </section>
+      <Container maxWidth={false} sx={{ maxWidth: 1800, py: { xs: 3, md: 5 }, px: { xs: 2, md: 4 } }}>
+        {activeTab === 'registry' ? (
+          <DnsRegistry onSaved={async () => { await refresh(); setActiveTab('overview'); }} />
+        ) : !hasLoaded ? <DashboardSkeleton /> : (
+          <Stack spacing={2.5} role="tabpanel">
+            <Stack direction={{ xs: 'column', md: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'flex-end' }, gap: 2 }}>
+              <Box>
+                <Typography variant="overline" color="primary.main">Observabilidad / infraestructura</Typography>
+                <Typography variant="h3" sx={{ fontSize: { xs: '2rem', md: '2.8rem' }, mt: .25 }}>Topología de servicios</Typography>
+                <Typography color="text.secondary" sx={{ mt: .75 }}>Salud, rutas DNS y data centers detectados en tiempo real.</Typography>
+              </Box>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                {isDemoMode && <Chip label="Demo data" color="warning" variant="outlined" />}
+                <Button variant="contained" startIcon={loading ? <CircularProgress size={17} color="inherit" /> : <RefreshOutlined />} onClick={() => void refresh()} disabled={loading}>Actualizar</Button>
+              </Stack>
+            </Stack>
 
-        {error && <div className="error-banner">Could not refresh live data: {error}. Showing the last snapshot.</div>}
+            {error && <Alert severity="error">No se pudo actualizar la información: {error}. Se muestra el último snapshot.</Alert>}
 
-        <div className="environment-tabs" role="tablist" aria-label="Ambientes">
-          <button role="tab" aria-selected={environment === 'testing'} onClick={() => setEnvironment('testing')}><FlaskConical size={18} /><span>Pruebas<small>bgx-digital.com</small></span><strong>{snapshot.sites.filter((site) => site.environment === 'testing').length}</strong></button>
-          <button role="tab" aria-selected={environment === 'production'} onClick={() => setEnvironment('production')}><Building2 size={18} /><span>Producción<small>bgeneral.cloud y data centers</small></span><strong>{snapshot.sites.filter((site) => site.environment === 'production').length}</strong></button>
-        </div>
+            <Paper variant="outlined">
+              <Tabs value={environment} onChange={(_, value) => setEnvironment(value)} aria-label="Ambientes" variant="fullWidth">
+                <Tab value="testing" icon={<ScienceOutlined />} iconPosition="start" label={`Pruebas · ${testingCount}`} />
+                <Tab value="production" icon={<StorageOutlined />} iconPosition="start" label={`Producción · ${productionCount}`} />
+              </Tabs>
+            </Paper>
 
-        <section className="stats-grid">
-          <article><span className="stat-icon green"><ShieldCheck /></span><div><small>SERVICIOS SALUDABLES</small><strong>{healthy}<em>/ {visibleSites.length}</em></strong></div><span className="trend">LIVE</span></article>
-          <article><span className="stat-icon blue"><Activity /></span><div><small>AVG. RESPONSE</small><strong>{avgLatency}<em> ms</em></strong></div><span className={avgLatency > 800 ? 'trend warn' : 'trend'}>{avgLatency > 800 ? 'SLOW' : 'NOMINAL'}</span></article>
-          <article><span className="stat-icon amber"><CloudCog /></span><div><small>MONITORES</small><strong>{visibleSites.length}</strong></div><span className="trend neutral">ACTIVOS</span></article>
-        </section>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+              <StatCard icon={<SecurityOutlined />} label="Servicios saludables" value={`${healthy} / ${visibleSites.length}`} detail="Live" tone="secondary" />
+              <StatCard icon={<SpeedOutlined />} label="Respuesta promedio" value={`${avgLatency} ms`} detail={avgLatency > 800 ? 'Lento' : 'Nominal'} tone={avgLatency > 800 ? 'warning' : 'primary'} />
+              <StatCard icon={<CloudQueueOutlined />} label="Monitores" value={visibleSites.length} detail="Activos" />
+            </Box>
 
-        <section className="panel topology-panel">
-          <div className="panel-heading"><div><span className="live-dot" />LIVE TOPOLOGY</div><span>Updated {new Date(snapshot.checkedAt).toLocaleTimeString()}</span></div>
-          {visibleSites.length ? <Topology snapshot={visibleSnapshot} /> : <div className="empty-environment">No hay monitores registrados en este ambiente.</div>}
-          <div className="legend"><span><i className="healthy" />Healthy</span><span><i className="degraded" />Degraded</span><span><i className="down" />Down</span></div>
-        </section>
+            <Paper variant="outlined" sx={{ position: 'relative', overflow: 'hidden' }}>
+              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}><DnsOutlined color="primary" /><Typography variant="subtitle2">Live topology</Typography></Stack>
+                <Typography variant="caption" color="text.secondary">Actualizado {new Date(snapshot.checkedAt).toLocaleTimeString()}</Typography>
+              </Stack>
+              {visibleSites.length ? <Topology snapshot={visibleSnapshot} /> : <Box sx={{ minHeight: 240, display: 'grid', placeItems: 'center' }}><Typography color="text.secondary">No hay monitores registrados en este ambiente.</Typography></Box>}
+              <Stack direction="row" spacing={2} sx={{ position: 'absolute', right: 16, bottom: 12, px: 1.5, py: .75, borderRadius: 2, bgcolor: 'rgba(11,17,27,.88)', border: 1, borderColor: 'divider' }}>
+                {[['success.main', 'Healthy'], ['warning.main', 'Degraded'], ['error.main', 'Down']].map(([color, label]) => <Stack key={label} direction="row" spacing={.75} sx={{ alignItems: 'center' }}><Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color }} /><Typography variant="caption">{label}</Typography></Stack>)}
+              </Stack>
+            </Paper>
 
-        <section className="panel services-panel">
-          <div className="panel-heading"><div>MONITORED SERVICES</div><span>{snapshot.domainName}</span></div>
-          <SiteTable sites={visibleSites} />
-        </section>
-        </div>}
-      </main>
-    </div>
+            <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+              <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', px: 2.5, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+                <Typography variant="subtitle2">Servicios monitoreados</Typography>
+                <Typography variant="caption" color="text.secondary">{snapshot.domainName}</Typography>
+              </Stack>
+              <SiteTable sites={visibleSites} />
+            </Paper>
+          </Stack>
+        )}
+      </Container>
+    </Box>
   );
 }

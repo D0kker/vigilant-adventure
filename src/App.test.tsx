@@ -24,7 +24,9 @@ describe('App', () => {
   });
 
   it('renders the monitoring dashboard', () => {
-    render(<App />);
+    const { container } = render(<App />);
+    expect(container.querySelector('.MuiAppBar-root')).toBeInTheDocument();
+    expect(container.querySelector('.MuiPaper-root')).toBeInTheDocument();
     expect(screen.getByText('Topología de servicios')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Pruebas/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByText('BA Alpha API').length).toBeGreaterThan(0);

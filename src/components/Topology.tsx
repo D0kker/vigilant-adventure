@@ -92,8 +92,8 @@ export function Topology({ snapshot }: { snapshot: TopologySnapshot }) {
             id: `site-${site.id}-${destination.target}`, source: site.id, target: id,
             animated: destination.active,
             className: destination.active ? 'active-destination-edge' : 'inactive-destination-edge',
-            style: { stroke: historical ? '#52645d' : site.status === 'down' ? '#ff5d62' : '#43d69c', strokeDasharray: '7 6' },
-            markerEnd: { type: MarkerType.ArrowClosed, color: historical ? '#52645d' : site.status === 'down' ? '#ff5d62' : '#43d69c' },
+            style: { stroke: historical ? '#64748b' : site.status === 'down' ? '#ff8a80' : '#6dd58c', strokeDasharray: '7 6' },
+            markerEnd: { type: MarkerType.ArrowClosed, color: historical ? '#64748b' : site.status === 'down' ? '#ff8a80' : '#6dd58c' },
           });
         });
         cursorY += rowHeight;
@@ -116,7 +116,7 @@ export function Topology({ snapshot }: { snapshot: TopologySnapshot }) {
     <div ref={containerRef} className="topology-canvas">
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.1 }} minZoom={0.35} maxZoom={1.35} nodesDraggable={false} nodesConnectable={false} proOptions={{ hideAttribution: true }}>
         <FitViewOnResize containerRef={containerRef} fitKey={fitKey} />
-        <Background variant={BackgroundVariant.Dots} color="#214138" gap={24} size={1.2} />
+        <Background variant={BackgroundVariant.Dots} color="#334155" gap={24} size={1.2} />
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>

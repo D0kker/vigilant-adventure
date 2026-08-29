@@ -103,3 +103,11 @@ Este archivo registra decisiones duraderas. Estados permitidos: `propuesta`, `ac
 - Decisión: considerar `401 Unauthorized` y `403 Forbidden` como evidencia de alcance HTTP para monitores DNS y de data center; su estado será `healthy` o `degraded` según la latencia.
 - Razón: varios API Gateway y aplicaciones protegidas rechazan correctamente la URL raíz o una solicitud sin credenciales, lo cual no equivale a una caída de red o del servidor.
 - Consecuencias: el dashboard deja de mostrar falsos `down` por autenticación o autorización. Esta señal solo confirma alcance HTTP; timeouts, fallos de conexión, `404` y `5xx` continúan como `down`, y verificar funcionalidad de negocio requiere una ruta de health explícita.
+
+## D-014 — Variante Material aislada para evaluar la nueva interfaz
+
+- Fecha: 2026-08-29
+- Estado: aceptada
+- Decisión: mantener la migración completa a Material UI en `feature/material-ui` y desplegarla en `18081`, paralela al dashboard vigente de `18080`.
+- Razón: evaluar navegación, tarjetas, formularios, tabla y topología con Material Design sin reemplazar inmediatamente la interfaz promovida en `master`.
+- Consecuencias: la variante agrega `@mui/material`, `@mui/icons-material` y Emotion como dependencias de producción; conserva React Flow y la misma API. El contenedor de `18081` usa `.vigilant-data-material` para evitar escrituras concurrentes sobre el historial de `18080`; ambos registros evolucionan de forma independiente mientras dure la evaluación.
