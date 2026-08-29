@@ -18,18 +18,7 @@ docker build -t vigilant-adventure .
 docker run --name vigilant-adventure --rm -p 18080:8080 vigilant-adventure
 ```
 
-Abre `http://localhost:18080`. El estado también está disponible como JSON en `http://localhost:18080/status` y el health check en `http://localhost:18080/healthz`.
-
-La variante Material se mantiene en la rama `feature/material-ui` y puede convivir con el dashboard principal en `18081` usando una copia aislada de la configuración y el historial:
-
-```bash
-docker run -d --name vigilant-adventure-material --restart unless-stopped \
-  -p 18081:8080 \
-  -v "$(pwd)/.vigilant-data-material:/app/config:rw" \
-  vigilant-adventure:material-ui
-```
-
-El directorio separado evita que dos ciclos de monitoreo escriban simultáneamente el mismo historial. Las ediciones hechas desde una interfaz no se replican automáticamente en la otra.
+Abre `http://localhost:18080`. La interfaz oficial usa Material UI. El estado también está disponible como JSON en `http://localhost:18080/status` y el health check en `http://localhost:18080/healthz`.
 
 El proceso servidor ejecuta una única ronda de monitoreo al iniciar y la repite periódicamente. `/status` y `/status/stream` sirven el último snapshot válido desde memoria, por lo que abrir varios dashboards no multiplica los sondeos DNS ni HTTP. Si una ronda se extiende más que el intervalo configurado, no se inicia otra en paralelo.
 
@@ -142,4 +131,4 @@ npm test              # Pruebas del dashboard
 - Protege `/status` mediante un proxy o capa de autenticación si la topología o los nombres DNS son sensibles.
 - No introduzcas secretos en `sites.json`.
 - El último snapshot válido se conserva solo en memoria; después de reiniciar, la primera lectura espera que finalice la ronda inicial.
-- Un `PUT /sites` persiste la configuración y solicita una ronda nueva al servidor antes de responder.
+- Un `PUT /sites` persiste la configuración y responde de inmediato; la ronda nueva se ejecuta en segundo plano y aparecerá mediante el polling normal del dashboard.

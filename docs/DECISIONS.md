@@ -107,7 +107,7 @@ Este archivo registra decisiones duraderas. Estados permitidos: `propuesta`, `ac
 ## D-014 — Variante Material aislada para evaluar la nueva interfaz
 
 - Fecha: 2026-08-29
-- Estado: aceptada
+- Estado: reemplazada por D-016
 - Decisión: mantener la migración completa a Material UI en `feature/material-ui` y desplegarla en `18081`, paralela al dashboard vigente de `18080`.
 - Razón: evaluar navegación, tarjetas, formularios, tabla y topología con Material Design sin reemplazar inmediatamente la interfaz promovida en `master`.
 - Consecuencias: la variante agrega `@mui/material`, `@mui/icons-material` y Emotion como dependencias de producción; conserva React Flow y la misma API. El contenedor de `18081` usa `.vigilant-data-material` para evitar escrituras concurrentes sobre el historial de `18080`; ambos registros evolucionan de forma independiente mientras dure la evaluación.
@@ -119,3 +119,11 @@ Este archivo registra decisiones duraderas. Estados permitidos: `propuesta`, `ac
 - Decisión: `PUT /sites` responde después de persistir atómicamente la configuración y reconciliar el historial; la ronda solicitada se ejecuta en segundo plano sin mantener abierta la operación de guardado.
 - Razón: una ronda puede esperar timeouts de red o una ronda anterior, lo cual hacía que el botón pareciera guardar indefinidamente aunque el JSON ya estuviera escrito.
 - Consecuencias: el frontend confirma el guardado de inmediato y distingue que el monitoreo continúa actualizándose. El polling normal publicará el nuevo snapshot cuando la ronda termine; un fallo de esa ronda no convierte un guardado ya confirmado en un error de persistencia.
+
+## D-016 — Material UI como interfaz oficial
+
+- Fecha: 2026-08-29
+- Estado: aceptada
+- Decisión: promover la variante Material a `master` y al servicio oficial en `18080`, reemplazando la interfaz Metro desplegada.
+- Razón: la evaluación paralela cubrió la navegación, métricas, formularios, tabla y topología, y la nueva interfaz fue aceptada para uso principal.
+- Consecuencias: `master` contiene Material UI y el contenedor oficial usa `.vigilant-data`. La instancia de evaluación en `18081` queda detenida y aislada; el contenedor Metro anterior y una copia previa de los datos se conservan para rollback.
