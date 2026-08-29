@@ -10,7 +10,8 @@ FROM node:22-alpine AS runtime
 ENV NODE_ENV=production \
     PORT=8080 \
     PUBLIC_DIR=/app/public \
-    SITES_CONFIG_PATH=/app/config/sites.json
+    SITES_CONFIG_PATH=/app/config/sites.json \
+    MONITOR_INTERVAL_MS=30000
 WORKDIR /app
 COPY --from=build /build/dist ./public
 COPY server ./server

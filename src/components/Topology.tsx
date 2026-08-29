@@ -9,7 +9,7 @@ import type { DiscoveredDataCenterNode, DiscoveredDnsTarget, SiteMonitor, Topolo
 const nodeTypes = { topology: TopologyNode };
 const zoneFor = (site: SiteMonitor) => new URL(site.url).hostname.split('.').slice(-2).join('.');
 
-function FitViewOnResize({ containerRef }: { containerRef: RefObject<HTMLDivElement | null> }) {
+function FitViewOnResize({ containerRef, fitKey }: { containerRef: RefObject<HTMLDivElement | null>; fitKey: string }) {
   const { fitView } = useReactFlow();
 
   useEffect(() => {
@@ -33,7 +33,7 @@ function FitViewOnResize({ containerRef }: { containerRef: RefObject<HTMLDivElem
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [containerRef, fitView]);
+  }, [containerRef, fitKey, fitView]);
 
   return null;
 }
@@ -52,7 +52,7 @@ function targetsFor(site: SiteMonitor): Array<DiscoveredDnsTarget | DiscoveredDa
 
 export function Topology({ snapshot }: { snapshot: TopologySnapshot }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { nodes, edges, height } = useMemo(() => {
+  const { nodes, edges } = useMemo(() => {
     const nodes: Node<TopologyNodeData>[] = [];
     const edges: Edge[] = [];
     const zones = new Map<string, SiteMonitor[]>();
@@ -107,13 +107,15 @@ export function Topology({ snapshot }: { snapshot: TopologySnapshot }) {
 
     const internetY = zoneCenters.reduce((sum, value) => sum + value, 0) / Math.max(zoneCenters.length, 1);
     nodes.unshift({ id: 'internet', type: 'topology', position: { x: 20, y: internetY }, data: { kind: 'internet', label: 'Internet', subtitle: 'Public traffic', meta: 'GLOBAL' } });
-    return { nodes, edges, height: Math.max(520, cursorY + 60) };
+    return { nodes, edges };
   }, [snapshot]);
 
+  const fitKey = nodes.map(({ id }) => id).join('|');
+
   return (
-    <div ref={containerRef} className="topology-canvas" style={{ height }}>
+    <div ref={containerRef} className="topology-canvas">
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.1 }} minZoom={0.35} maxZoom={1.35} nodesDraggable={false} nodesConnectable={false} proOptions={{ hideAttribution: true }}>
-        <FitViewOnResize containerRef={containerRef} />
+        <FitViewOnResize containerRef={containerRef} fitKey={fitKey} />
         <Background variant={BackgroundVariant.Dots} color="#214138" gap={24} size={1.2} />
         <Controls showInteractive={false} />
       </ReactFlow>

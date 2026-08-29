@@ -45,6 +45,7 @@ describe('App', () => {
         ],
       }],
     }} />);
+    expect(document.querySelector('.topology-canvas')).not.toHaveAttribute('style');
     expect(screen.getByText('bgdcbellapp01')).toBeInTheDocument();
     expect(screen.getByText('bgdcbellapp02')).toBeInTheDocument();
     expect(screen.queryByText('legacy-dns.example.com')).not.toBeInTheDocument();

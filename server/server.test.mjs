@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { createRequestHandler, detectCloudTarget, detectDataCenter, loadDiscoveryHistory, loadSites, mergeDiscoveryHistory, monitorStatusFor, normalizeSite, probeDataCenter, resolveDnsRoute, resolveDnsRoutes, saveSites, SiteValidationError, updateDiscoveryHistory, validateSites } from './server.mjs';
+import { createMonitoringService, createRequestHandler, detectCloudTarget, detectDataCenter, loadDiscoveryHistory, loadSites, mergeDiscoveryHistory, monitorStatusFor, normalizeSite, probeDataCenter, resolveDnsRoute, resolveDnsRoutes, saveSites, SiteValidationError, updateDiscoveryHistory, validateSites } from './server.mjs';
 import { awsRegions } from './cloud-regions.mjs';
 
 async function requestHandler(handler, { method = 'GET', url = '/', body } = {}) {
@@ -11,13 +11,21 @@ async function requestHandler(handler, { method = 'GET', url = '/', body } = {})
   request.method = method;
   request.url = url;
   const result = {};
+  const chunks = [];
   const response = {
+    destroyed: false,
     writeHead(statusCode, headers) {
       result.statusCode = statusCode;
       result.headers = headers;
     },
+    write(responseBody = '') {
+      chunks.push(String(responseBody));
+      result.body = chunks.join('');
+      return true;
+    },
     end(responseBody = '') {
-      result.body = responseBody;
+      chunks.push(String(responseBody));
+      result.body = chunks.join('');
     },
   };
   await handler(request, response);
@@ -155,14 +163,17 @@ describe('site configuration', () => {
     expect(JSON.stringify(result)).not.toContain('opaque');
   });
 
-  it('treats 401 and 403 as reachable only for data center monitors', () => {
+  it('treats 401 and 403 as reachable for DNS and data center monitors', () => {
     for (const status of [401, 403]) {
       const response = { ok: false, status };
       expect(monitorStatusFor('datacenter', response, 200)).toBe('healthy');
       expect(monitorStatusFor('datacenter', response, 1200)).toBe('degraded');
-      expect(monitorStatusFor('dns', response, 200)).toBe('down');
+      expect(monitorStatusFor('dns', response, 200)).toBe('healthy');
+      expect(monitorStatusFor('dns', response, 1200)).toBe('degraded');
     }
     expect(monitorStatusFor('datacenter', { ok: false, status: 500 }, 200)).toBe('down');
+    expect(monitorStatusFor('dns', { ok: false, status: 404 }, 200)).toBe('down');
+    expect(monitorStatusFor('dns', { ok: false, status: 500 }, 200)).toBe('down');
   });
 
   it.each([
@@ -206,7 +217,12 @@ describe('site configuration', () => {
   it('lists and replaces sites through the HTTP API', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'vigilant-sites-'));
     const path = join(directory, 'sites.json');
-    const handler = createRequestHandler({ sitesConfigPath: path });
+    const monitoringService = {
+      intervalMs: 30000,
+      waitForSnapshot: vi.fn(),
+      refreshAfterCurrent: vi.fn().mockResolvedValue(undefined),
+    };
+    const handler = createRequestHandler({ sitesConfigPath: path, monitoringService });
     try {
       await saveSites([validSite], path);
       const getResponse = await requestHandler(handler, { url: '/sites' });
@@ -222,6 +238,7 @@ describe('site configuration', () => {
       expect(putResponse.statusCode).toBe(200);
       expect(JSON.parse(putResponse.body).sites[0].id).toBe('bel-stage-api');
       expect((await loadSites(path))[0].id).toBe('bel-stage-api');
+      expect(monitoringService.refreshAfterCurrent).toHaveBeenCalledOnce();
 
       const invalidResponse = await requestHandler(handler, {
         method: 'PUT',
@@ -233,6 +250,95 @@ describe('site configuration', () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+});
+
+describe('server-owned monitoring cycle', () => {
+  const snapshot = (checkedAt = '2026-08-29T12:00:00.000Z') => ({
+    sourceId: 'container-local',
+    domainName: 'example.com',
+    recordsCount: 1,
+    checkedAt,
+    sites: [{
+      id: 'api', name: 'API', url: 'https://api.example.com/', environment: 'production', monitorType: 'dns',
+      status: 'healthy', checkedAt, dnsTarget: 'api.example.com', dnsValues: ['192.0.2.1'], dnsTargets: [],
+    }],
+  });
+
+  it('starts one background collection and shares its result with all readers', async () => {
+    let completeCollection;
+    const collector = vi.fn(() => new Promise((resolve) => { completeCollection = resolve; }));
+    const service = createMonitoringService({ collector, intervalMs: 60000, onError: vi.fn() });
+    service.start();
+    service.start();
+    await Promise.resolve();
+
+    const firstReader = service.waitForSnapshot();
+    const secondReader = service.waitForSnapshot();
+    expect(collector).toHaveBeenCalledOnce();
+
+    completeCollection(snapshot());
+    await expect(firstReader).resolves.toEqual(snapshot());
+    await expect(secondReader).resolves.toEqual(snapshot());
+    expect(service.getLatestSnapshot()).toEqual(snapshot());
+    service.stop();
+  });
+
+  it('serves repeated JSON and NDJSON requests without launching new probes', async () => {
+    const collector = vi.fn().mockResolvedValue(snapshot());
+    const monitoringService = createMonitoringService({ collector, intervalMs: 60000 });
+    await monitoringService.refresh();
+    const handler = createRequestHandler({ monitoringService });
+
+    const first = await requestHandler(handler, { url: '/status' });
+    const second = await requestHandler(handler, { url: '/status' });
+    const streamed = await requestHandler(handler, { url: '/status/stream' });
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(JSON.parse(first.body)).toEqual(snapshot());
+    expect(streamed.statusCode).toBe(200);
+    expect(streamed.headers['content-type']).toContain('application/x-ndjson');
+    expect(streamed.body.trim().split('\n').map((line) => JSON.parse(line).type)).toEqual(['start', 'site', 'complete']);
+    expect(collector).toHaveBeenCalledOnce();
+  });
+
+  it('runs subsequent collections on the server interval without overlapping them', async () => {
+    vi.useFakeTimers();
+    const collector = vi.fn().mockResolvedValue(snapshot());
+    const onError = vi.fn();
+    const service = createMonitoringService({ collector, intervalMs: 5000, onError });
+    try {
+      service.start();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(collector).toHaveBeenCalledOnce();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(collector).toHaveBeenCalledTimes(2);
+      expect(onError).not.toHaveBeenCalled();
+    } finally {
+      service.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the last valid snapshot when a later collection fails', async () => {
+    const collector = vi.fn()
+      .mockResolvedValueOnce(snapshot())
+      .mockRejectedValueOnce(new Error('temporary failure'));
+    const service = createMonitoringService({ collector, intervalMs: 60000 });
+    await service.refresh();
+    await expect(service.refresh()).rejects.toThrow('temporary failure');
+    await expect(service.waitForSnapshot()).resolves.toEqual(snapshot());
+  });
+
+  it('returns 503 while the server has no valid snapshot', async () => {
+    const monitoringService = createMonitoringService({ collector: vi.fn(), intervalMs: 15000 });
+    const handler = createRequestHandler({ monitoringService });
+    const response = await requestHandler(handler, { url: '/status' });
+    expect(response.statusCode).toBe(503);
+    expect(response.headers['retry-after']).toBe('15');
+    expect(JSON.parse(response.body).error).toContain('not available');
   });
 });
 

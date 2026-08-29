@@ -14,6 +14,7 @@ const timeoutMs = Number(process.env.REQUEST_TIMEOUT_MS ?? 8000);
 const degradedAfterMs = Number(process.env.DEGRADED_AFTER_MS ?? 1000);
 const dnsRecheckAttempts = Math.max(2, Math.min(10, Number(process.env.DNS_RECHECK_ATTEMPTS ?? 5)));
 const dnsRecheckDelayMs = Math.max(0, Math.min(2000, Number(process.env.DNS_RECHECK_DELAY_MS ?? 120)));
+const monitorIntervalMs = Math.max(5000, Number(process.env.MONITOR_INTERVAL_MS ?? 30000) || 30000);
 
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
@@ -150,7 +151,7 @@ export async function probeDataCenter(url, attempts = dnsRecheckAttempts, fetchI
 }
 
 export function monitorStatusFor(monitorType, response, latencyMs) {
-  const reachable = response.ok || (monitorType === 'datacenter' && [401, 403].includes(response.status));
+  const reachable = response.ok || [401, 403].includes(response.status);
   if (!reachable) return 'down';
   return latencyMs > degradedAfterMs ? 'degraded' : 'healthy';
 }
@@ -499,7 +500,7 @@ async function checkSite(site, options = {}) {
   }
 }
 
-async function getSnapshot(path = configPath, discoveryHistoryPath = historyPath) {
+async function collectSnapshot(path = configPath, discoveryHistoryPath = historyPath) {
   const sites = await loadSites(path);
   const knownHistory = await loadDiscoveryHistory(discoveryHistoryPath);
   const checkedSites = await Promise.all(sites.map((site) => {
@@ -520,10 +521,8 @@ async function getSnapshot(path = configPath, discoveryHistoryPath = historyPath
   };
 }
 
-async function streamSnapshot(path, discoveryHistoryPath, response) {
-  const sites = await loadSites(path);
-  const knownHistory = await loadDiscoveryHistory(discoveryHistoryPath);
-  const base = { sourceId: 'container-local', domainName: 'bgx-digital.com', recordsCount: sites.length, checkedAt: new Date().toISOString() };
+function streamSnapshot(snapshot, response) {
+  const { sites, ...base } = snapshot;
   response.writeHead(200, {
     'content-type': 'application/x-ndjson; charset=utf-8',
     'cache-control': 'no-store, no-transform',
@@ -531,29 +530,73 @@ async function streamSnapshot(path, discoveryHistoryPath, response) {
     'x-accel-buffering': 'no',
   });
   response.write(`${JSON.stringify({ type: 'start', snapshot: { ...base, sites: [] } })}\n`);
-
-  const checkedSites = await Promise.all(sites.map(async (site) => {
-    const knownTargets = knownHistory.sites[site.id]?.targets ?? [];
-    const checked = await checkSite(site, { dnsAttempts: knownTargets.length > 1 ? dnsRecheckAttempts : 1, authoritativeProbe: knownTargets.length > 1 });
-    const siteHistory = mergeDiscoveryHistory({ version: 1, sites: knownHistory.sites[site.id] ? { [site.id]: knownHistory.sites[site.id] } : {} }, [checked]);
-    const { detectedDnsTargets: _detectedDnsTargets, deactivateMissingTargets: _deactivateMissingTargets, ...publicSite } = checked;
-    const targets = siteHistory.sites[site.id]?.targets ?? [];
-    const streamedSite = site.monitorType === 'datacenter' ? { ...publicSite, dataCenterNodes: targets } : { ...publicSite, dnsTargets: targets };
-    if (!response.destroyed) response.write(`${JSON.stringify({ type: 'site', site: streamedSite })}\n`);
-    return checked;
-  }));
-
-  const history = await updateDiscoveryHistory(checkedSites, discoveryHistoryPath);
-  const snapshot = {
-    ...base,
-    checkedAt: new Date().toISOString(),
-    sites: checkedSites.map((site) => {
-      const { detectedDnsTargets: _detectedDnsTargets, deactivateMissingTargets: _deactivateMissingTargets, ...publicSite } = site;
-      const targets = history.sites[site.id]?.targets ?? [];
-      return site.monitorType === 'datacenter' ? { ...publicSite, dataCenterNodes: targets } : { ...publicSite, dnsTargets: targets };
-    }),
-  };
+  for (const site of sites) {
+    if (!response.destroyed) response.write(`${JSON.stringify({ type: 'site', site })}\n`);
+  }
   if (!response.destroyed) response.end(`${JSON.stringify({ type: 'complete', snapshot })}\n`);
+}
+
+export function createMonitoringService(options = {}) {
+  const sitesConfigPath = options.sitesConfigPath ?? configPath;
+  const discoveryHistoryPath = options.discoveryHistoryPath ?? historyPath;
+  const intervalMs = Math.max(5000, Number(options.intervalMs ?? monitorIntervalMs) || monitorIntervalMs);
+  const collector = options.collector ?? (() => collectSnapshot(sitesConfigPath, discoveryHistoryPath));
+  const onError = options.onError ?? ((error) => console.error('Monitoring refresh failed:', error));
+  let latestSnapshot;
+  let inFlight;
+  let timer;
+  let started = false;
+
+  const refresh = () => {
+    if (inFlight) return inFlight;
+    inFlight = Promise.resolve()
+      .then(() => collector())
+      .then((snapshot) => {
+        latestSnapshot = snapshot;
+        return snapshot;
+      })
+      .finally(() => { inFlight = undefined; });
+    return inFlight;
+  };
+
+  const refreshAfterCurrent = async () => {
+    if (inFlight) {
+      try { await inFlight; } catch { /* La nueva ronda reintentará con la configuración actual. */ }
+    }
+    return refresh();
+  };
+
+  const waitForSnapshot = async () => {
+    if (latestSnapshot) return latestSnapshot;
+    if (inFlight) {
+      try { await inFlight; } catch { /* El handler devolverá 503 mientras no exista un snapshot válido. */ }
+    }
+    return latestSnapshot;
+  };
+
+  const start = () => {
+    if (started) return;
+    started = true;
+    void refresh().catch(onError);
+    timer = setInterval(() => void refresh().catch(onError), intervalMs);
+    timer.unref?.();
+  };
+
+  const stop = () => {
+    started = false;
+    if (timer) clearInterval(timer);
+    timer = undefined;
+  };
+
+  return {
+    start,
+    stop,
+    refresh,
+    refreshAfterCurrent,
+    waitForSnapshot,
+    getLatestSnapshot: () => latestSnapshot,
+    get intervalMs() { return intervalMs; },
+  };
 }
 
 async function serveStatic(pathname, response) {
@@ -597,6 +640,7 @@ export function createRequestHandler(options = {}) {
   const discoveryHistoryPath = options.discoveryHistoryPath ?? (options.sitesConfigPath
     ? join(dirname(sitesConfigPath), 'discovery-history.json')
     : historyPath);
+  const monitoringService = options.monitoringService ?? createMonitoringService({ sitesConfigPath, discoveryHistoryPath });
   return async (request, response) => {
     try {
       const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
@@ -605,12 +649,15 @@ export function createRequestHandler(options = {}) {
         return response.end(JSON.stringify({ status: 'ok' }));
       }
       if (pathname === '/status') {
-        const snapshot = await getSnapshot(sitesConfigPath, discoveryHistoryPath);
+        const snapshot = await monitoringService.waitForSnapshot();
+        if (!snapshot) return sendJson(response, 503, { error: 'Monitoring snapshot is not available yet' }, { 'cache-control': 'no-store', 'retry-after': String(Math.ceil(monitoringService.intervalMs / 1000)) });
         response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
         return response.end(JSON.stringify(snapshot));
       }
       if (pathname === '/status/stream') {
-        return streamSnapshot(sitesConfigPath, discoveryHistoryPath, response);
+        const snapshot = await monitoringService.waitForSnapshot();
+        if (!snapshot) return sendJson(response, 503, { error: 'Monitoring snapshot is not available yet' }, { 'cache-control': 'no-store', 'retry-after': String(Math.ceil(monitoringService.intervalMs / 1000)) });
+        return streamSnapshot(snapshot, response);
       }
       if (pathname === '/sites') {
         if (request.method === 'GET') {
@@ -623,6 +670,7 @@ export function createRequestHandler(options = {}) {
           }
           const sites = await saveSites(payload.sites, sitesConfigPath);
           await updateDiscoveryHistory(sites.map((site) => ({ ...site, detectedDnsTargets: [] })), discoveryHistoryPath);
+          await monitoringService.refreshAfterCurrent();
           return sendJson(response, 200, { sites }, { 'cache-control': 'no-store' });
         }
         return sendJson(response, 405, { error: 'Method not allowed' }, { allow: 'GET, PUT' });
@@ -636,7 +684,20 @@ export function createRequestHandler(options = {}) {
 }
 
 export function createApplicationServer(options) {
-  return createServer(createRequestHandler(options));
+  const resolvedOptions = options ?? {};
+  const sitesConfigPath = resolvedOptions.sitesConfigPath ?? configPath;
+  const discoveryHistoryPath = resolvedOptions.discoveryHistoryPath ?? (resolvedOptions.sitesConfigPath
+    ? join(dirname(sitesConfigPath), 'discovery-history.json')
+    : historyPath);
+  const monitoringService = resolvedOptions.monitoringService ?? createMonitoringService({
+    sitesConfigPath,
+    discoveryHistoryPath,
+    intervalMs: resolvedOptions.monitorIntervalMs,
+  });
+  const server = createServer(createRequestHandler({ ...resolvedOptions, monitoringService }));
+  server.on('listening', () => monitoringService.start());
+  server.on('close', () => monitoringService.stop());
+  return server;
 }
 
 const server = createApplicationServer();

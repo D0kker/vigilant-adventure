@@ -86,4 +86,20 @@ Este archivo registra decisiones duraderas. Estados permitidos: `propuesta`, `ac
 - Estado: aceptada
 - Decisión: clasificar cada sitio con `environment` (`testing` o `production`) y `monitorType` (`dns` o `datacenter`); para data centers, inferir Clayton de `BGDC` y Divisa de `BGCA`, además del identificador y número de nodo (por ejemplo, `BGDCBELAPP01` y `01`) en los segmentos de `JSESSIONID`. Reutilizar la cantidad y pausa de reintentos DNS para muestrear el balanceador HTTP y el historial atómico para conservar los nodos.
 - Razón: separar visualmente DNS de pruebas y producción e incorporar infraestructura física que no expone metadata cloud.
-- Consecuencias: la cookie se inspecciona solo en memoria, nunca se expone ni persiste; los redirects fuera del origen monitoreado se rechazan; un prefijo desconocido se muestra como **No identificado**. En cada ronda completa, solo quedan activos los nodos detectados; los anteriores permanecen visibles como históricos inactivos. Solo para este tipo de monitor, `401` y `403` cuentan como servidor alcanzable y el estado depende de la latencia; los demás códigos no exitosos siguen siendo `down`.
+- Consecuencias: la cookie se inspecciona solo en memoria, nunca se expone ni persiste; los redirects fuera del origen monitoreado se rechazan; un prefijo desconocido se muestra como **No identificado**. En cada ronda completa, solo quedan activos los nodos detectados; los anteriores permanecen visibles como históricos inactivos. La clasificación general de respuestas HTTP se define en D-013.
+
+## D-012 — Ciclo de monitoreo centralizado en el servidor
+
+- Fecha: 2026-08-29
+- Estado: aceptada
+- Decisión: ejecutar una ronda al iniciar el servidor y repetirla según `MONITOR_INTERVAL_MS`, conservando en memoria el último snapshot válido. `GET /status` y `GET /status/stream` sirven ese snapshot sin iniciar sondeos; `PUT /sites` solicita una ronda nueva después de guardar la configuración.
+- Razón: evitar que cada navegador y cada refresco multipliquen las consultas DNS y HTTP, y establecer un único ritmo operativo para el monitor.
+- Consecuencias: las rondas no se superponen; un fallo conserva el último snapshot válido; el frontend puede seguir leyendo periódicamente sin generar tráfico hacia los destinos. Tras un reinicio, la primera lectura espera la ronda inicial y, si todavía no existe un snapshot válido, la API responde `503` con `Retry-After`.
+
+## D-013 — Autenticación o autorización requerida significa servicio alcanzable
+
+- Fecha: 2026-08-29
+- Estado: aceptada
+- Decisión: considerar `401 Unauthorized` y `403 Forbidden` como evidencia de alcance HTTP para monitores DNS y de data center; su estado será `healthy` o `degraded` según la latencia.
+- Razón: varios API Gateway y aplicaciones protegidas rechazan correctamente la URL raíz o una solicitud sin credenciales, lo cual no equivale a una caída de red o del servidor.
+- Consecuencias: el dashboard deja de mostrar falsos `down` por autenticación o autorización. Esta señal solo confirma alcance HTTP; timeouts, fallos de conexión, `404` y `5xx` continúan como `down`, y verificar funcionalidad de negocio requiere una ruta de health explícita.

@@ -1,6 +1,6 @@
 # Contexto vivo del proyecto
 
-Última actualización: 2026-08-09
+Última actualización: 2026-08-29
 
 ## Propósito
 
@@ -11,16 +11,21 @@ Vigilant Adventure es un dashboard de observabilidad para consultar endpoints HT
 - Frontend React 19 + Vite + TypeScript y React Flow.
 - Servidor Node.js sin dependencias externas en `server/server.mjs`.
 - El mismo proceso sirve la UI, `GET /status` y `GET /healthz` en el puerto `8080`.
+- El servidor es dueño del ciclo de monitoreo: ejecuta una ronda al iniciar y luego cada `MONITOR_INTERVAL_MS` (30 segundos por defecto, mínimo 5 segundos), sin superponer rondas. Conserva el último snapshot válido en memoria; `GET /status` y `GET /status/stream` solo leen esa caché y no vuelven a sondear por navegador.
+- Un cambio mediante `PUT /sites` solicita una ronda nueva desde el servidor. Si una ronda periódica falla, se conserva el último snapshot válido y el siguiente intervalo vuelve a intentarlo.
+- La imagen vigente fue promovida localmente el 2026-08-29 como `vigilant-adventure:20260829-compact-topology` y `vigilant-adventure:latest`: corre saludable en `18080`, usa `restart: unless-stopped` y monta `.vigilant-data` sobre `/app/config`. Conserva 11 sitios, clasifica `401`/`403` como alcance HTTP y el ciclo automático fue verificado observando avanzar `checkedAt` entre rondas. El contenedor anterior permanece detenido como `vigilant-adventure-rollback-compact-20260829` y su imagen como `vigilant-adventure:rollback-compact-20260829`; también se conservan los rollbacks anteriores.
 - Imagen multi-stage definida en `Dockerfile`, basada en Node.js 22 Alpine y ejecutada como usuario `node`.
-- Los endpoints se cargan en cada consulta desde `config/sites.json`; el tab **DNS registrados** permite listarlos, agregarlos, editarlos y eliminarlos mediante `GET/PUT /sites`.
+- Los endpoints se cargan en cada ronda desde `config/sites.json`; el tab **DNS registrados** permite listarlos, agregarlos, editarlos y eliminarlos mediante `GET/PUT /sites`.
 - El monitor sigue CNAME y admite `expectedDnsTarget` para verificar indirectamente Alias que el DNS público no expone.
 - La UI usa un lenguaje visual Metro y separa los monitores en los ambientes **Pruebas** y **Producción**. Los hosts `bgx-digital.com` están en Pruebas; `bgeneral.cloud` y los monitores de data center están en Producción.
+- **Live topology** usa un viewport compacto de 520 px en escritorio y 440 px en pantallas pequeñas; React Flow ajusta dentro de ese espacio todos los destinos activos e históricos y vuelve a encajarlos al cambiar el ambiente o el tamaño disponible.
 - Además del monitoreo DNS/cloud, se admite `monitorType: "datacenter"`. Zona Segura (`https://zonasegurac.bgeneral.com/`) identifica Clayton (`BGDC`) o Divisa (`BGCA`) y el nodo (por ejemplo, `BGDCBELAPP01`, nodo `01`) a partir del segmento de enrutamiento de `JSESSIONID`. Cada snapshot toma cinco muestras, persiste los nodos descubiertos y representa cada uno en su propio cuadro con el identificador completo en minúsculas; solo quedan activos los observados en esa ronda. El valor de la cookie nunca se devuelve al frontend ni se persiste.
 - Cada snapshot conserva en `config/discovery-history.json` los destinos DNS terminales y nodos físicos observados, incluyendo destinos anteriores inactivos y su metadata. Los monitores de data center descartan del historial los CNAME heredados `tf*.bgeneral.com`, porque no representan nodos físicos. Una resolución puede mantener varios destinos activos; los fallos DNS transitorios no desactivan el último estado conocido.
 - `ba-alpha-api.bgx-digital.com` tiene como target esperado `d-994eslc409.execute-api.us-east-2.amazonaws.com`, identificado como AWS API Gateway en `us-east-2` (Ohio, Estados Unidos).
 - `bmcom-uat-api.bgx-digital.com` se detecta como AWS API Gateway en `ca-central-1` (Montreal, Canadá). La bandera se selecciona mediante el país detectado, no con un valor fijo en la UI.
 - `apibgsa.bgeneral.cloud` se detecta como AWS API Gateway en `sa-east-1` (São Paulo, Brasil).
 - `apiconnect-lb.bgeneral.cloud` se detecta como Elastic Load Balancing en `eu-central-1` (Frankfurt, Alemania).
+- Las respuestas HTTP `401` y `403` demuestran que el endpoint es alcanzable y se clasifican como `healthy` o `degraded` según la latencia. Los timeouts, errores de conexión, `404` y `5xx` continúan como `down`.
 - La arquitectura contenedorizada es la única arquitectura del proyecto. AWS puede aparecer como proveedor detectado a partir de un destino DNS, pero este repositorio no despliega recursos AWS.
 
 ## Endpoints monitoreados inicialmente
@@ -34,7 +39,7 @@ Vigilant Adventure es un dashboard de observabilidad para consultar endpoints HT
 - `https://apiconnect-lb.bgeneral.cloud`
 - `https://zonasegurac.bgeneral.com/` (infraestructura física por cookie)
 
-Durante la validación del 2026-08-08 varios endpoints DNS resolvieron, pero la raíz HTTP respondió `403`; para monitores DNS/cloud ese código continúa siendo `down`. Únicamente los monitores `datacenter` consideran `401` y `403` como evidencia de que el servidor está alcanzable y calculan `healthy`/`degraded` según su latencia.
+Durante la validación del 2026-08-29 varios endpoints DNS resolvieron y la raíz HTTP respondió `403`. Ese código se considera evidencia de que el servidor está alcanzable; no demuestra que una operación de negocio o una ruta autenticada esté funcionando.
 
 ## Comandos principales
 
@@ -58,7 +63,8 @@ docker run --name vigilant-adventure --rm -p 18080:8080 \
 1. Fase actual: JSON incluido dentro de la imagen.
 2. JSON editable desde la UI y persistible en el host mediante un volumen de lectura/escritura.
 3. Detectar el proveedor, servicio, región y ubicación a partir de la cadena DNS.
-4. Después: definir frecuencia de comprobación, retención del historial y estrategia de despliegue del contenedor.
+4. Ciclo central de monitoreo en el servidor y snapshot compartido entre todos los dashboards.
+5. Después: definir retención del historial y estrategia de despliegue del contenedor.
 
 ## Política de agentes
 
@@ -70,6 +76,4 @@ docker run --name vigilant-adventure --rm -p 18080:8080 \
 ## Preguntas abiertas
 
 - ¿Qué rutas HTTP de health deben consultarse en ambos servicios?
-- ¿Un `401`/`403` debe significar servicio alcanzable o estado `down`?
-- ¿El monitoreo debe ejecutarse bajo demanda, periódicamente y con caché, o ambos?
 - ¿Dónde se desplegará el contenedor y qué observabilidad/historial necesitará?

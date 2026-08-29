@@ -20,6 +20,8 @@ docker run --name vigilant-adventure --rm -p 18080:8080 vigilant-adventure
 
 Abre `http://localhost:18080`. El estado también está disponible como JSON en `http://localhost:18080/status` y el health check en `http://localhost:18080/healthz`.
 
+El proceso servidor ejecuta una única ronda de monitoreo al iniciar y la repite periódicamente. `/status` y `/status/stream` sirven el último snapshot válido desde memoria, por lo que abrir varios dashboards no multiplica los sondeos DNS ni HTTP. Si una ronda se extiende más que el intervalo configurado, no se inicia otra en paralelo.
+
 Para ejecutarlo en segundo plano, agrega `-d`:
 
 ```bash
@@ -38,7 +40,7 @@ docker run --name vigilant-adventure --rm -p 18080:8080 \
 
 El usuario del contenedor necesita permisos de escritura sobre el directorio `config` del host.
 
-El JSON debe ser un array. `id` y `name` son opcionales; `url` es obligatorio y, si no incluye esquema, se interpreta como HTTPS. Para un Alias cuyo target no sea visible en DNS público, `expectedDnsTarget` permite declarar y verificar indirectamente el destino esperado:
+El JSON debe ser un array. `id`, `name` y `url` son obligatorios; si la URL no incluye esquema, se interpreta como HTTPS. `environment` y `monitorType` tienen valores predeterminados. Para un Alias cuyo target no sea visible en DNS público, `expectedDnsTarget` permite declarar y verificar indirectamente el destino esperado:
 
 ```json
 [
@@ -65,6 +67,7 @@ Variables opcionales del contenedor:
 | `DEGRADED_AFTER_MS` | `1000` | Umbral de latencia degradada |
 | `DNS_RECHECK_ATTEMPTS` | `5` | Muestras DNS reforzadas y muestras HTTP para descubrir nodos de data center |
 | `DNS_RECHECK_DELAY_MS` | `120` | Separación en milisegundos entre muestras |
+| `MONITOR_INTERVAL_MS` | `30000` | Frecuencia del ciclo central de monitoreo; mínimo efectivo de 5000 ms |
 
 ## Iniciar sin Docker
 
@@ -82,11 +85,14 @@ npm start
 flowchart LR
   Browser[Browser :18080] --> Container[Node.js container :8080]
   Container --> UI[React dashboard]
-  Container --> API[GET /status]
-  API --> JSON[config/sites.json]
-  API --> History[config/discovery-history.json]
-  API --> DNS[DNS and CNAME chain]
-  API --> Sites[Monitored endpoints]
+  Container --> API[GET /status cached snapshot]
+  Container --> Scheduler[Server monitoring cycle]
+  Scheduler --> Cache[Latest valid snapshot]
+  Cache --> API
+  Scheduler --> JSON[config/sites.json]
+  Scheduler --> History[config/discovery-history.json]
+  Scheduler --> DNS[DNS and CNAME chain]
+  Scheduler --> Sites[Monitored endpoints]
   Sites --> DataCenters[Physical data center nodes]
   DNS --> Cloud[Cloud provider, service and region]
 ```
@@ -110,6 +116,8 @@ VITE_API_URL=http://localhost:18080
 VITE_POLL_INTERVAL_MS=30000
 ```
 
+`VITE_POLL_INTERVAL_MS` controla cada cuánto el navegador vuelve a leer el snapshot en caché; no controla ni dispara el sondeo de los destinos. El ciclo real pertenece al servidor y usa `MONITOR_INTERVAL_MS`.
+
 ## Comandos útiles
 
 ```bash
@@ -122,4 +130,5 @@ npm test              # Pruebas del dashboard
 - El monitor usa `GET`, porque algunos endpoints no admiten `HEAD`. Conviene apuntarlo a rutas de health livianas.
 - Protege `/status` mediante un proxy o capa de autenticación si la topología o los nombres DNS son sensibles.
 - No introduzcas secretos en `sites.json`.
-- Añade caché o un ciclo central de monitoreo antes de exponer el dashboard a muchos usuarios; actualmente cada consulta a `/status` comprueba los destinos.
+- El último snapshot válido se conserva solo en memoria; después de reiniciar, la primera lectura espera que finalice la ronda inicial.
+- Un `PUT /sites` persiste la configuración y solicita una ronda nueva al servidor antes de responder.
