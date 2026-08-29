@@ -67,6 +67,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/sites', expect.objectContaining({ method: 'PUT' })));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Dashboard' })).toHaveAttribute('aria-selected', 'true'));
+    expect(await screen.findByText('Configuración guardada. El monitoreo se está actualizando en segundo plano.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: 'DNS registrados' })).toHaveAttribute('aria-selected', 'true');
   });
 });

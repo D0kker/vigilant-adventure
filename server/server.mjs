@@ -566,6 +566,10 @@ export function createMonitoringService(options = {}) {
     return refresh();
   };
 
+  const requestRefresh = () => {
+    void refreshAfterCurrent().catch(onError);
+  };
+
   const waitForSnapshot = async () => {
     if (latestSnapshot) return latestSnapshot;
     if (inFlight) {
@@ -593,6 +597,7 @@ export function createMonitoringService(options = {}) {
     stop,
     refresh,
     refreshAfterCurrent,
+    requestRefresh,
     waitForSnapshot,
     getLatestSnapshot: () => latestSnapshot,
     get intervalMs() { return intervalMs; },
@@ -670,7 +675,7 @@ export function createRequestHandler(options = {}) {
           }
           const sites = await saveSites(payload.sites, sitesConfigPath);
           await updateDiscoveryHistory(sites.map((site) => ({ ...site, detectedDnsTargets: [] })), discoveryHistoryPath);
-          await monitoringService.refreshAfterCurrent();
+          monitoringService.requestRefresh();
           return sendJson(response, 200, { sites }, { 'cache-control': 'no-store' });
         }
         return sendJson(response, 405, { error: 'Method not allowed' }, { allow: 'GET, PUT' });

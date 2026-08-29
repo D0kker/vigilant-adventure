@@ -5,6 +5,7 @@ const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
 // En producción, UI y API viven en el mismo contenedor. En desarrollo, una
 // variable vacía conserva el modo demo existente.
 const API_URL = configuredApiUrl ?? '';
+const SAVE_TIMEOUT_MS = 15_000;
 export const shouldUseDemoMode = (apiUrl: string | undefined, isProduction: boolean) => !apiUrl && !isProduction;
 const DEMO_MODE = shouldUseDemoMode(configuredApiUrl, import.meta.env.PROD);
 
@@ -67,11 +68,24 @@ export async function getSites(): Promise<SiteConfig[]> {
 }
 
 export async function saveSites(sites: SiteConfig[]): Promise<SiteConfig[]> {
-  const response = await fetch(`${API_URL ?? ''}/sites`, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sites }),
-  });
+  const controller = new AbortController();
+  const timeout = globalThis.setTimeout(() => controller.abort(), SAVE_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL ?? ''}/sites`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sites }),
+      signal: controller.signal,
+    });
+  } catch (cause) {
+    if ((cause as Error).name === 'AbortError') {
+      throw new Error('El servidor tardó demasiado en confirmar el guardado. Verifica el registro antes de reintentar.');
+    }
+    throw cause;
+  } finally {
+    globalThis.clearTimeout(timeout);
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { error?: string };
     throw new Error(body.error ?? `No se pudo guardar el registro DNS (${response.status})`);

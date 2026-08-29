@@ -111,3 +111,11 @@ Este archivo registra decisiones duraderas. Estados permitidos: `propuesta`, `ac
 - Decisión: mantener la migración completa a Material UI en `feature/material-ui` y desplegarla en `18081`, paralela al dashboard vigente de `18080`.
 - Razón: evaluar navegación, tarjetas, formularios, tabla y topología con Material Design sin reemplazar inmediatamente la interfaz promovida en `master`.
 - Consecuencias: la variante agrega `@mui/material`, `@mui/icons-material` y Emotion como dependencias de producción; conserva React Flow y la misma API. El contenedor de `18081` usa `.vigilant-data-material` para evitar escrituras concurrentes sobre el historial de `18080`; ambos registros evolucionan de forma independiente mientras dure la evaluación.
+
+## D-015 — Guardado desacoplado del ciclo de monitoreo
+
+- Fecha: 2026-08-29
+- Estado: aceptada
+- Decisión: `PUT /sites` responde después de persistir atómicamente la configuración y reconciliar el historial; la ronda solicitada se ejecuta en segundo plano sin mantener abierta la operación de guardado.
+- Razón: una ronda puede esperar timeouts de red o una ronda anterior, lo cual hacía que el botón pareciera guardar indefinidamente aunque el JSON ya estuviera escrito.
+- Consecuencias: el frontend confirma el guardado de inmediato y distingue que el monitoreo continúa actualizándose. El polling normal publicará el nuevo snapshot cuando la ronda termine; un fallo de esa ronda no convierte un guardado ya confirmado en un error de persistencia.

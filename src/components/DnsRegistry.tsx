@@ -11,7 +11,7 @@ import SettingsEthernetOutlined from '@mui/icons-material/SettingsEthernetOutlin
 import { getSites, saveSites } from '../lib/api';
 import type { SiteConfig } from '../types';
 
-export function DnsRegistry({ onSaved }: { onSaved: () => Promise<void> }) {
+export function DnsRegistry() {
   const [sites, setSites] = useState<SiteConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,8 +55,7 @@ export function DnsRegistry({ onSaved }: { onSaved: () => Promise<void> }) {
     setError(undefined);
     try {
       setSites(await saveSites(sites));
-      await onSaved();
-      setMessage('Registro guardado. El dashboard ya fue actualizado.');
+      setMessage('Configuración guardada. El monitoreo se está actualizando en segundo plano.');
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -76,7 +75,7 @@ export function DnsRegistry({ onSaved }: { onSaved: () => Promise<void> }) {
         </Box>
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
           <Button variant="outlined" startIcon={<AddOutlined />} onClick={add}>Agregar DNS</Button>
-          <Button variant="contained" startIcon={saving ? <CircularProgress size={17} color="inherit" /> : <SaveOutlined />} onClick={() => void submit()} disabled={saving || loading}>{saving ? 'Guardando…' : 'Guardar cambios'}</Button>
+          <Button variant="contained" startIcon={saving ? <CircularProgress size={17} color="inherit" aria-label="Guardando configuración" /> : <SaveOutlined />} onClick={() => void submit()} disabled={saving || loading}>{saving ? 'Guardando configuración…' : 'Guardar cambios'}</Button>
         </Stack>
       </Stack>
 

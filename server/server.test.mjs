@@ -220,7 +220,7 @@ describe('site configuration', () => {
     const monitoringService = {
       intervalMs: 30000,
       waitForSnapshot: vi.fn(),
-      refreshAfterCurrent: vi.fn().mockResolvedValue(undefined),
+      requestRefresh: vi.fn(),
     };
     const handler = createRequestHandler({ sitesConfigPath: path, monitoringService });
     try {
@@ -238,7 +238,7 @@ describe('site configuration', () => {
       expect(putResponse.statusCode).toBe(200);
       expect(JSON.parse(putResponse.body).sites[0].id).toBe('bel-stage-api');
       expect((await loadSites(path))[0].id).toBe('bel-stage-api');
-      expect(monitoringService.refreshAfterCurrent).toHaveBeenCalledOnce();
+      expect(monitoringService.requestRefresh).toHaveBeenCalledOnce();
 
       const invalidResponse = await requestHandler(handler, {
         method: 'PUT',

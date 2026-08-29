@@ -123,7 +123,7 @@ export default function App() {
 
       <Container maxWidth={false} sx={{ maxWidth: 1800, py: { xs: 3, md: 5 }, px: { xs: 2, md: 4 } }}>
         {activeTab === 'registry' ? (
-          <DnsRegistry onSaved={async () => { await refresh(); setActiveTab('overview'); }} />
+          <DnsRegistry />
         ) : !hasLoaded ? <DashboardSkeleton /> : (
           <Stack spacing={2.5} role="tabpanel">
             <Stack direction={{ xs: 'column', md: 'row' }} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'flex-end' }, gap: 2 }}>
